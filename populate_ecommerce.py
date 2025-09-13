@@ -1,0 +1,155 @@
+import mysql.connector
+from faker import Faker
+import random
+from datetime import datetime, timedelta
+
+fake = Faker()
+
+# Config (adjust to your DB setup)
+DB_NAME = "ecommerce"
+BATCH_SIZE = 1000   # batch insert size
+
+def create_tables(cursor):
+    cursor.execute(f"DROP DATABASE IF EXISTS {DB_NAME}")
+    cursor.execute(f"CREATE DATABASE {DB_NAME}")
+    cursor.execute(f"USE {DB_NAME}")
+
+    cursor.execute("""
+        CREATE TABLE users (
+            user_id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100),
+            email VARCHAR(100) UNIQUE,
+            country VARCHAR(50),
+            state VARCHAR(50),
+            signup_date DATE
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE products (
+            product_id INT AUTO_INCREMENT PRIMARY KEY,
+            product_name VARCHAR(200),
+            category VARCHAR(100),
+            price DECIMAL(10,2)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE orders (
+            order_id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT,
+            product_id INT,
+            order_date DATE,
+            total_amount DECIMAL(10,2),
+            FOREIGN KEY (user_id) REFERENCES users(user_id),
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE reviews (
+            review_id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT,
+            product_id INT,
+            rating INT,
+            review_text TEXT,
+            review_date DATE,
+            FOREIGN KEY (user_id) REFERENCES users(user_id),
+            FOREIGN KEY (product_id) REFERENCES products(product_id)
+        )
+    """)
+
+
+def insert_users(cursor, num_users=200000):
+    users = []
+    for _ in range(num_users):
+        name = fake.name()[:100]   # enforce VARCHAR(100)
+        email = fake.unique.email()[:100]  # enforce VARCHAR(100)
+        country = fake.country()[:50]      # truncate to 50
+        state = fake.state()[:50]          # truncate to 50
+        signup_date = fake.date_between(start_date="-5y", end_date="today")
+        users.append((name, email, country, state, signup_date))
+
+    for i in range(0, len(users), BATCH_SIZE):
+        batch = users[i:i+BATCH_SIZE]
+        cursor.executemany("""
+            INSERT INTO users (name, email, country, state, signup_date)
+            VALUES (%s, %s, %s, %s, %s)
+        """, batch)
+    print(f"Inserted {num_users} users")
+
+
+
+def insert_products(cursor, num_products=50000):
+    categories = ["Electronics", "Clothing", "Books", "Home", "Toys", "Sports", "Beauty"]
+    products = []
+    for _ in range(num_products):
+        product_name = fake.word().capitalize() + " " + fake.word().capitalize()
+        category = random.choice(categories)
+        price = round(random.uniform(5.0, 2000.0), 2)
+        products.append((product_name, category, price))
+
+    for i in range(0, len(products), BATCH_SIZE):
+        batch = products[i:i+BATCH_SIZE]
+        cursor.executemany("""
+            INSERT INTO products (product_name, category, price)
+            VALUES (%s, %s, %s)
+        """, batch)
+    print(f"Inserted {num_products} products")
+
+
+def insert_orders(cursor, num_orders=1000000):
+    orders = []
+    for _ in range(num_orders):
+        user_id = random.randint(1, 20000)
+        product_id = random.randint(1, 5000)
+        order_date = fake.date_between(start_date="-3y", end_date="today")
+        total_amount = round(random.uniform(10.0, 5000.0), 2)
+        orders.append((user_id, product_id, order_date, total_amount))
+
+    for i in range(0, len(orders), BATCH_SIZE):
+        batch = orders[i:i+BATCH_SIZE]
+        cursor.executemany("""
+            INSERT INTO orders (user_id, product_id, order_date, total_amount)
+            VALUES (%s, %s, %s, %s)
+        """, batch)
+    print(f"Inserted {num_orders} orders")
+
+
+def insert_reviews(cursor, num_reviews=500000):
+    reviews = []
+    for _ in range(num_reviews):
+        user_id = random.randint(1, 20000)
+        product_id = random.randint(1, 5000)
+        rating = random.randint(1, 5)
+        review_text = fake.sentence(nb_words=15)
+        review_date = fake.date_between(start_date="-3y", end_date="today")
+        reviews.append((user_id, product_id, rating, review_text, review_date))
+
+    for i in range(0, len(reviews), BATCH_SIZE):
+        batch = reviews[i:i+BATCH_SIZE]
+        cursor.executemany("""
+            INSERT INTO reviews (user_id, product_id, rating, review_text, review_date)
+            VALUES (%s, %s, %s, %s, %s)
+        """, batch)
+    print(f"Inserted {num_reviews} reviews")
+
+
+def main():
+    connection = mysql.connector.connect(user="root", password="", host="localhost")
+    cursor = connection.cursor()
+
+    create_tables(cursor)
+    insert_users(cursor)
+    insert_products(cursor)
+    insert_orders(cursor)
+    insert_reviews(cursor)
+
+    connection.commit()
+    cursor.close()
+    connection.close()
+    print("Database population complete.")
+
+
+if __name__ == "__main__":
+    main()
