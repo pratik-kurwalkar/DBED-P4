@@ -4,6 +4,9 @@ import random
 from datetime import datetime
 
 fake = Faker()
+Faker.seed(1867176)
+random.seed(1867176)
+
 DB_NAME = "ecommerce"
 BATCH_SIZE = 1000
 
@@ -59,10 +62,10 @@ def create_tables(cursor):
     """)
 
 
-def insert_users(cursor, num_users=100000):
+def insert_users(cursor, num_users=20000):
     users = []
     usa_users_added = 0
-    usa_limit = 10  # only 10 USA users
+    usa_limit = 10  # keep as requested
 
     for i in range(num_users):
         name = fake.name()[:100]
@@ -70,7 +73,7 @@ def insert_users(cursor, num_users=100000):
 
         if usa_users_added < usa_limit:
             country = "USA"
-            state = "CA" if usa_users_added < 3 else fake.state()[:50]  # a few CA users
+            state = "CA" if usa_users_added < 3 else fake.state()[:50]
             usa_users_added += 1
         else:
             country = fake.country()[:50]
@@ -87,12 +90,12 @@ def insert_users(cursor, num_users=100000):
     print(f"Inserted {num_users} users (including {usa_limit} USA users)")
 
 
-def insert_products(cursor, num_products=50000):
+def insert_products(cursor, num_products=5000):
     categories = ["Electronics", "Clothing", "Books", "Home", "Toys", "Sports", "Beauty"]
     products = []
     for i in range(num_products):
         if i % 100 == 0:
-            product_name = f"laptop {fake.word().capitalize()}" 
+            product_name = f"Laptop {fake.word().capitalize()}"
             category = "Electronics"
         else:
             product_name = fake.word().capitalize() + " " + fake.word().capitalize()
@@ -108,14 +111,17 @@ def insert_products(cursor, num_products=50000):
     print(f"Inserted {num_products} products")
 
 
-def insert_orders(cursor, num_orders=500000, user_max=100000, product_max=50000):
+def insert_orders(cursor, num_orders=100000, user_max=20000, product_max=5000):
     orders = []
     for i in range(num_orders):
         user_id = random.randint(1, user_max)
         product_id = random.randint(1, product_max)
         # Ensure some 2020 orders exist
-        if i % 25000 == 0:
-            order_date = fake.date_between_dates(date_start=datetime(2020, 1, 1), date_end=datetime(2020, 12, 31))
+        if i % 2000 == 0:  # about 50 orders in 2020
+            order_date = fake.date_between_dates(
+                date_start=datetime(2020, 1, 1),
+                date_end=datetime(2020, 12, 31)
+            )
         else:
             order_date = fake.date_between(start_date="-3y", end_date="today")
         total_amount = round(random.uniform(10.0, 5000.0), 2)
@@ -129,7 +135,7 @@ def insert_orders(cursor, num_orders=500000, user_max=100000, product_max=50000)
     print(f"Inserted {num_orders} orders")
 
 
-def insert_reviews(cursor, num_reviews=500000, user_max=100000, product_max=50000):
+def insert_reviews(cursor, num_reviews=50000, user_max=20000, product_max=5000):
     reviews = []
     for _ in range(num_reviews):
         user_id = random.randint(1, user_max)
@@ -151,11 +157,10 @@ def main():
     connection = mysql.connector.connect(user="root", password="", host="localhost")
     cursor = connection.cursor()
 
-    # Define dataset sizes
-    num_users = 100000
-    num_products = 50000
-    num_orders = 500000   # reduced from 1,000,000
-    num_reviews = 500000
+    num_users = 20000
+    num_products = 5000
+    num_orders = 100000
+    num_reviews = 50000
 
     create_tables(cursor)
     insert_users(cursor, num_users)
